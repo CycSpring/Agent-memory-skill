@@ -1,0 +1,12 @@
+.agent-memory/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+__pycache__/
+*.py[cod]
+.env
+auth.json
+*_deploy_key
+*_deploy_key.pub
+daily-index.log
+watcher.log
