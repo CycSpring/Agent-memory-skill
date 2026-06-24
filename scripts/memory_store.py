@@ -55,6 +55,22 @@ def default_db_path(memory_dir: str | Path | None = None) -> Path:
     return resolve_memory_dir(memory_dir) / INDEX_DIR_NAME / DB_NAME
 
 
+def source_key(memory_dir: str | Path, path: Path) -> str:
+    root = resolve_memory_dir(memory_dir).resolve()
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(root).as_posix()
+    except ValueError:
+        return str(resolved)
+
+
+def source_full_path(memory_dir: str | Path, source_path: str) -> Path:
+    path = Path(source_path)
+    if path.is_absolute():
+        return path
+    return resolve_memory_dir(memory_dir) / Path(*source_path.split("/"))
+
+
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -141,30 +157,41 @@ def detect_scope(memory_dir: str | Path, path: Path) -> str:
     return "global"
 
 
-def file_record(conn: sqlite3.Connection, path: Path) -> sqlite3.Row | None:
-    return conn.execute("SELECT * FROM files WHERE source_path = ?", (str(path),)).fetchone()
+def file_record(conn: sqlite3.Connection, memory_dir: str | Path, path: Path) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM files WHERE source_path = ?", (source_key(memory_dir, path),)).fetchone()
 
 
-def is_file_current(conn: sqlite3.Connection, path: Path, source_hash: str, source_mtime: float) -> bool:
-    row = file_record(conn, path)
+def is_file_current(
+    conn: sqlite3.Connection,
+    memory_dir: str | Path,
+    path: Path,
+    source_hash: str,
+    source_mtime: float,
+) -> bool:
+    row = file_record(conn, memory_dir, path)
     if row is None:
         return False
     return row["source_hash"] == source_hash and abs(float(row["source_mtime"]) - source_mtime) < 0.001
 
 
-def remove_file(conn: sqlite3.Connection, path: Path) -> None:
-    source = str(path)
+def remove_file(conn: sqlite3.Connection, source: str) -> None:
     conn.execute("DELETE FROM chunks WHERE source_path = ?", (source,))
     conn.execute("DELETE FROM files WHERE source_path = ?", (source,))
 
 
-def upsert_file_chunks(conn: sqlite3.Connection, path: Path, chunks: list[Chunk], embeddings: list[list[float]]) -> None:
+def upsert_file_chunks(
+    conn: sqlite3.Connection,
+    memory_dir: str | Path,
+    path: Path,
+    chunks: list[Chunk],
+    embeddings: list[list[float]],
+) -> None:
     if len(chunks) != len(embeddings):
         raise ValueError("chunks and embeddings length mismatch")
     if not chunks:
         return
-    source = str(path)
-    remove_file(conn, path)
+    source = source_key(memory_dir, path)
+    remove_file(conn, source)
     now = time.time()
     first = chunks[0]
     conn.execute(
@@ -245,9 +272,17 @@ def estimate_tokens(text: str) -> int:
     return len(ascii_words) + len(cjk_chars) + other_chars // 4
 
 
-def split_markdown(text: str, path: Path, source_hash: str, source_mtime: float, scope: str = "global") -> list[Chunk]:
+def split_markdown(
+    text: str,
+    path: Path,
+    source_hash: str,
+    source_mtime: float,
+    scope: str = "global",
+    source_path: str | None = None,
+) -> list[Chunk]:
     title = detect_title(text, path)
     session_id = detect_session_id(path, text)
+    source = source_path or str(path)
     heading_stack: list[tuple[int, str]] = []
     sections: list[tuple[str, str]] = []
     current_heading = title
@@ -291,11 +326,11 @@ def split_markdown(text: str, path: Path, source_hash: str, source_mtime: float,
                 buffer = []
                 buffer_tokens = 0
                 return
-            chunk_hash = sha256_text(f"{path}|{source_hash}|{chunk_index}|{chunk_text}")
+            chunk_hash = sha256_text(f"{source}|{source_hash}|{chunk_index}|{chunk_text}")
             chunks.append(
                 Chunk(
                     chunk_id=chunk_hash,
-                    source_path=str(path),
+                    source_path=source,
                     scope=scope,
                     source_mtime=source_mtime,
                     source_hash=source_hash,
@@ -377,13 +412,13 @@ def search_vectors(
     return results[:limit]
 
 
-def prune_deleted_files(conn: sqlite3.Connection) -> int:
+def prune_deleted_files(conn: sqlite3.Connection, memory_dir: str | Path) -> int:
     rows = conn.execute("SELECT source_path FROM files").fetchall()
     removed = 0
     for row in rows:
-        path = Path(row["source_path"])
+        path = source_full_path(memory_dir, row["source_path"])
         if not path.exists():
-            remove_file(conn, path)
+            remove_file(conn, row["source_path"])
             removed += 1
     if removed:
         conn.commit()

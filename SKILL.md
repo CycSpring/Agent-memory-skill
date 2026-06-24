@@ -11,8 +11,8 @@ The stable interface is the portable CLI in `scripts/memory_cli.py`. It is inten
 
 ## Default Paths
 
-- Memory directory: `D:\Notes\文档-公司\Markdown文档\memory-session`
-- Database: `D:\Notes\文档-公司\Markdown文档\memory-session\.agent-memory\memory.sqlite`
+- Memory directory: `AGENT_MEMORY_DIR`, then `SESSION_SYNC_MEMORY_DIR`, then the bundled fallback.
+- Database: `<memory-dir>\.agent-memory\memory.sqlite`
 - Temp directory: `D:\Temp\agent-memory`
 - Auth file: `%USERPROFILE%\.codex\auth.json`
 
@@ -23,6 +23,8 @@ Memory scopes are path-based:
 - `home`: Markdown files under `memory-session\home`
 
 Default queries search all scopes. A `work:` query searches only company/work memory. A `home:` query searches only personal/home/local memory.
+
+The index stores Markdown source identity as a path relative to the memory root, such as `work/note.md`, `home/note.md`, or `note.md`. Query output resolves that key back to the current machine's `<memory-dir>` path. This keeps `.agent-memory` portable when `memory-session` is synced to a different absolute folder.
 
 Read `references/config.md` only when a non-default path, environment variable override, or non-Codex agent setup is needed.
 
@@ -67,7 +69,7 @@ Run from this skill directory:
 
 ```powershell
 python scripts/memory_cli.py status
-python scripts/memory_cli.py index --memory-dir "D:\Notes\文档-公司\Markdown文档\memory-session"
+python scripts/memory_cli.py index
 python scripts/memory_cli.py query "上次我们怎么设计 RAG 的 chunk 策略？" --top-k 8
 python scripts/memory_cli.py query "work: 客户 RAG 项目怎么定的？" --top-k 8
 python scripts/memory_cli.py query "home: Windows Terminal 当时怎么修的？" --top-k 8
@@ -90,7 +92,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-daily-index-
 The installer creates a per-user scheduled task named `AgentMemoryDailyIndex` that runs once per day at 18:00:
 
 ```powershell
-python scripts\memory_cli.py index --memory-dir "D:\Notes\文档-公司\Markdown文档\memory-session" --quiet --batch-size 8 --batch-delay 1 --format json
+python scripts\memory_cli.py index --quiet --batch-size 8 --batch-delay 1 --format json
 ```
 
 Logs are written to `D:\Temp\agent-memory\daily-index.log`. Run `python scripts\memory_cli.py index` manually when immediate indexing is needed before 18:00.
@@ -107,7 +109,8 @@ mode: reranked
 ### 1. note title
 score: 0.9123
 vector_score: 0.6231
-source: D:\Notes\...\note.md
+source: C:\...\memory-session\work\note.md
+source_key: work/note.md
 
 Relevant excerpt...
 ```

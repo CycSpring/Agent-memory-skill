@@ -31,10 +31,13 @@ agent-memory/
     └── memory_store.py
 ```
 
-默认记忆根目录：
+记忆根目录按这个顺序解析：
 
 ```text
-D:\Notes\文档-公司\Markdown文档\memory-session
+--memory-dir 参数
+AGENT_MEMORY_DIR
+SESSION_SYNC_MEMORY_DIR
+skill 内置兜底路径
 ```
 
 记忆范围按路径区分：
@@ -45,6 +48,8 @@ memory-session\
   work\*.md  -> work 公司/工作记忆
   home\*.md  -> home 家里/个人/本机记忆
 ```
+
+SQLite 索引内部使用相对记忆根目录的 source key，例如 `work/note.md` 或 `home/note.md`。查询输出时再解析成当前机器上的绝对路径，所以 `.agent-memory` 跟随 `memory-session` 同步到不同本地目录时仍然可移植。
 
 ## 安装
 
@@ -107,6 +112,12 @@ python scripts\memory_cli.py query "semantic memory" --format json
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-daily-index-task.ps1 -MemoryDir "D:\Notes\文档-公司\Markdown文档\memory-session"
+```
+
+如果已经设置了 `AGENT_MEMORY_DIR` 或 `SESSION_SYNC_MEMORY_DIR`，可以省略 `-MemoryDir`：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-daily-index-task.ps1
 ```
 
 常用任务命令：

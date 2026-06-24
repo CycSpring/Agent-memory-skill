@@ -31,10 +31,13 @@ agent-memory/
     └── memory_store.py
 ```
 
-The default memory root is:
+The memory root is resolved in this order:
 
 ```text
-D:\Notes\文档-公司\Markdown文档\memory-session
+--memory-dir argument
+AGENT_MEMORY_DIR
+SESSION_SYNC_MEMORY_DIR
+bundled fallback
 ```
 
 Memory scopes are path-based:
@@ -45,6 +48,8 @@ memory-session\
   work\*.md  -> work
   home\*.md  -> home
 ```
+
+The SQLite index stores source identity relative to the memory root, for example `work/note.md` or `home/note.md`. Query output resolves that key back to the current machine's absolute memory path, so a synced `.agent-memory` directory remains portable across different local folders.
 
 ## Install
 
@@ -107,6 +112,12 @@ Install a Windows scheduled task that updates the semantic index every day at 18
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-daily-index-task.ps1 -MemoryDir "D:\Notes\文档-公司\Markdown文档\memory-session"
+```
+
+If `AGENT_MEMORY_DIR` or `SESSION_SYNC_MEMORY_DIR` is already set, `-MemoryDir` can be omitted:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-daily-index-task.ps1
 ```
 
 Useful task commands:

@@ -25,6 +25,8 @@ from memory_store import (
     search_vectors,
     sha256_file,
     split_markdown,
+    source_full_path,
+    source_key,
     status as store_status,
     upsert_file_chunks,
 )
@@ -49,6 +51,16 @@ def resolve_db(memory_dir: Path, db_path: str | None = None) -> Path:
     return default_db_path(memory_dir)
 
 
+def resolve_cli_memory_dir(memory_dir: str | None = None) -> Path:
+    configured = (
+        memory_dir
+        or os.environ.get("AGENT_MEMORY_DIR")
+        or os.environ.get("SESSION_SYNC_MEMORY_DIR")
+        or DEFAULT_MEMORY_DIR
+    )
+    return resolve_memory_dir(configured)
+
+
 def compact_excerpt(text: str, max_chars: int = 1400) -> str:
     cleaned = "\n".join(line.rstrip() for line in text.strip().splitlines())
     if len(cleaned) <= max_chars:
@@ -61,7 +73,7 @@ def print_json(data: object) -> None:
 
 
 def command_status(args: argparse.Namespace) -> int:
-    memory_dir = resolve_memory_dir(args.memory_dir or os.environ.get("AGENT_MEMORY_DIR") or DEFAULT_MEMORY_DIR)
+    memory_dir = resolve_cli_memory_dir(args.memory_dir)
     db_path = resolve_db(memory_dir, args.db)
     markdown_files = list_markdown_files(memory_dir)
     if db_path.exists():
@@ -71,12 +83,12 @@ def command_status(args: argparse.Namespace) -> int:
         for path in markdown_files:
             source_hash = sha256_file(path)
             source_mtime = path.stat().st_mtime
-            if not is_file_current(conn, path, source_hash, source_mtime):
+            if not is_file_current(conn, memory_dir, path, source_hash, source_mtime):
                 stale += 1
         indexed_paths = {
             row[0] for row in conn.execute("SELECT source_path FROM files").fetchall()
         }
-        markdown_paths = {str(path) for path in markdown_files}
+        markdown_paths = {source_key(memory_dir, path) for path in markdown_files}
         data["stale_files"] = stale
         data["orphaned_indexed_files"] = len(indexed_paths - markdown_paths)
     else:
@@ -111,7 +123,7 @@ def embed_batches(client: EdgeFNClient, texts: list[str], batch_size: int, batch
 
 
 def command_index(args: argparse.Namespace) -> int:
-    memory_dir = resolve_memory_dir(args.memory_dir or os.environ.get("AGENT_MEMORY_DIR") or DEFAULT_MEMORY_DIR)
+    memory_dir = resolve_cli_memory_dir(args.memory_dir)
     db_path = resolve_db(memory_dir, args.db)
     temp_dir = env_path("AGENT_MEMORY_TEMP", DEFAULT_TEMP_DIR)
     temp_dir.mkdir(parents=True, exist_ok=True)
@@ -126,23 +138,24 @@ def command_index(args: argparse.Namespace) -> int:
     for path in files:
         source_mtime = path.stat().st_mtime
         source_hash = sha256_file(path)
-        if not args.force and is_file_current(conn, path, source_hash, source_mtime):
+        source_path = source_key(memory_dir, path)
+        if not args.force and is_file_current(conn, memory_dir, path, source_hash, source_mtime):
             skipped += 1
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         scope = detect_scope(memory_dir, path)
-        chunks = split_markdown(text, path, source_hash, source_mtime, scope=scope)
+        chunks = split_markdown(text, path, source_hash, source_mtime, scope=scope, source_path=source_path)
         if not chunks:
             skipped += 1
             continue
         embeddings = embed_batches(client, [chunk.text for chunk in chunks], args.batch_size, args.batch_delay)
-        upsert_file_chunks(conn, path, chunks, embeddings)
+        upsert_file_chunks(conn, memory_dir, path, chunks, embeddings)
         changed += 1
         chunks_written += len(chunks)
         if not args.quiet:
             print(f"indexed: {path} ({len(chunks)} chunks)")
 
-    removed = prune_deleted_files(conn)
+    removed = prune_deleted_files(conn, memory_dir)
     result = {
         "memory_dir": str(memory_dir),
         "db_path": str(db_path),
@@ -174,9 +187,10 @@ def apply_rerank(client: EdgeFNClient, query: str, candidates, top_k: int):
     return output[:top_k]
 
 
-def result_to_dict(result) -> dict:
+def result_to_dict(result, memory_dir: Path) -> dict:
     data = asdict(result)
     data["score"] = result.score if result.score is not None else result.vector_score
+    data["source_full_path"] = str(source_full_path(memory_dir, result.source_path))
     return data
 
 
@@ -210,7 +224,7 @@ def parse_scoped_query(query: str) -> tuple[str | None, str]:
 
 
 def command_query(args: argparse.Namespace) -> int:
-    memory_dir = resolve_memory_dir(args.memory_dir or os.environ.get("AGENT_MEMORY_DIR") or DEFAULT_MEMORY_DIR)
+    memory_dir = resolve_cli_memory_dir(args.memory_dir)
     db_path = resolve_db(memory_dir, args.db)
     if not db_path.exists():
         raise SystemExit(f"Index not found: {db_path}. Run `index` first.")
@@ -240,7 +254,7 @@ def command_query(args: argparse.Namespace) -> int:
         "mode": mode,
         "warning": warning,
         "db_path": str(db_path),
-        "results": [result_to_dict(result) for result in results],
+        "results": [result_to_dict(result, memory_dir) for result in results],
     }
     if args.format == "json":
         print_json(payload)
@@ -259,7 +273,8 @@ def command_query(args: argparse.Namespace) -> int:
             print(f"### {index}. {result.title}")
             print(f"score: {score:.6f}")
             print(f"vector_score: {result.vector_score:.6f}")
-            print(f"source: {result.source_path}")
+            print(f"source: {source_full_path(memory_dir, result.source_path)}")
+            print(f"source_key: {result.source_path}")
             print(f"scope: {result.scope}")
             if result.heading_path:
                 print(f"heading: {result.heading_path}")
@@ -272,7 +287,7 @@ def command_query(args: argparse.Namespace) -> int:
 
 
 def command_rebuild(args: argparse.Namespace) -> int:
-    memory_dir = resolve_memory_dir(args.memory_dir or os.environ.get("AGENT_MEMORY_DIR") or DEFAULT_MEMORY_DIR)
+    memory_dir = resolve_cli_memory_dir(args.memory_dir)
     db_path = resolve_db(memory_dir, args.db)
     if db_path.exists():
         db_path.unlink()

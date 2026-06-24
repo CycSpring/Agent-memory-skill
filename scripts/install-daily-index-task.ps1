@@ -1,6 +1,6 @@
 param(
     [string]$TaskName = 'AgentMemoryDailyIndex',
-    [string]$MemoryDir = $(if ($env:AGENT_MEMORY_DIR) { $env:AGENT_MEMORY_DIR } else { 'D:\Notes\memory-session' }),
+    [string]$MemoryDir = $(if ($env:AGENT_MEMORY_DIR) { $env:AGENT_MEMORY_DIR } elseif ($env:SESSION_SYNC_MEMORY_DIR) { $env:SESSION_SYNC_MEMORY_DIR } else { 'D:\Notes\memory-session' }),
     [string]$SkillDir = $(Split-Path -Parent (Split-Path -Parent $PSCommandPath)),
     [string]$At = $(if ($env:AGENT_MEMORY_DAILY_INDEX_TIME) { $env:AGENT_MEMORY_DAILY_INDEX_TIME } else { '18:00' }),
     [int]$BatchSize = 8,
