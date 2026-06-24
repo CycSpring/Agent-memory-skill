@@ -14,7 +14,7 @@ The stable interface is the portable CLI in `scripts/memory_cli.py`. It is inten
 - Memory directory: `D:\Notes\文档-公司\Markdown文档\memory-session`
 - Database: `D:\Notes\文档-公司\Markdown文档\memory-session\.agent-memory\memory.sqlite`
 - Temp directory: `D:\Temp\agent-memory`
-- Auth file: `C:\Users\SpringChen\.codex\auth.json`
+- Auth file: `%USERPROFILE%\.codex\auth.json`
 
 Memory scopes are path-based:
 

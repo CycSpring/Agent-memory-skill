@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
-DEFAULT_AUTH_PATH = Path(r"C:\Users\SpringChen\.codex\auth.json")
+DEFAULT_AUTH_PATH = Path.home() / ".codex" / "auth.json"
 DEFAULT_EMBEDDING_URL = "https://api.edgefn.net/v1/embeddings"
 DEFAULT_RERANK_URL = "https://api.edgefn.net/v1/rerank"
 DEFAULT_EMBEDDING_MODEL = "BAAI/bge-m3"

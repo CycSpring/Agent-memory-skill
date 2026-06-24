@@ -62,7 +62,7 @@ git clone git@github.com:CycSpring/Agent-memory-skill.git $dest
 默认读取：
 
 ```text
-C:\Users\SpringChen\.codex\auth.json
+%USERPROFILE%\.codex\auth.json
 ```
 
 需要包含：
@@ -143,5 +143,5 @@ D:\Temp\agent-memory\daily-index.log
 
 ```powershell
 python -m py_compile scripts\edgefn_client.py scripts\memory_cli.py scripts\memory_store.py
-python C:\Users\SpringChen\.codex\skills\.system\skill-creator\scripts\quick_validate.py .
+python %USERPROFILE%\.codex\skills\.system\skill-creator\scripts\quick_validate.py .
 ```

@@ -62,7 +62,7 @@ Restart Codex Desktop after installing or updating the skill so it reloads skill
 By default, the CLI reads:
 
 ```text
-C:\Users\SpringChen\.codex\auth.json
+%USERPROFILE%\.codex\auth.json
 ```
 
 Expected keys:
@@ -143,5 +143,5 @@ Basic local checks:
 
 ```powershell
 python -m py_compile scripts\edgefn_client.py scripts\memory_cli.py scripts\memory_store.py
-python C:\Users\SpringChen\.codex\skills\.system\skill-creator\scripts\quick_validate.py .
+python %USERPROFILE%\.codex\skills\.system\skill-creator\scripts\quick_validate.py .
 ```

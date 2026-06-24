@@ -8,7 +8,7 @@ Use this reference when default paths or credentials are not available.
 - Database directory: `<memory-dir>\.agent-memory`
 - SQLite database: `<memory-dir>\.agent-memory\memory.sqlite`
 - Temporary directory: `D:\Temp\agent-memory`
-- Auth file: `C:\Users\SpringChen\.codex\auth.json`
+- Auth file: `%USERPROFILE%\.codex\auth.json`
 
 ## Memory Scopes
 
@@ -62,7 +62,7 @@ Give non-Codex agents this instruction:
 
 ```text
 Before answering questions about prior sessions, project history, past decisions, restored context, or user preferences, run:
-python C:\Users\SpringChen\.codex\skills\agent-memory\scripts\memory_cli.py query "<question>"
+python %USERPROFILE%\.codex\skills\agent-memory\scripts\memory_cli.py query "<question>"
 Use the returned Markdown as context and verify current files before editing.
 ```
 
@@ -71,7 +71,7 @@ Use the returned Markdown as context and verify current files before editing.
 Install the Windows daily index task:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\SpringChen\.codex\skills\agent-memory\scripts\install-daily-index-task.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%\.codex\skills\agent-memory\scripts\install-daily-index-task.ps1
 ```
 
 Useful task commands:
