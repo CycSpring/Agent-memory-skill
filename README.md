@@ -145,3 +145,5 @@ Basic local checks:
 python -m py_compile scripts\edgefn_client.py scripts\memory_cli.py scripts\memory_store.py
 python %USERPROFILE%\.codex\skills\.system\skill-creator\scripts\quick_validate.py .
 ```
+## 致谢
+欢迎提 Issue 或直接发 PR，感谢 [Linux.do](https://linux.do) 社区推动。
