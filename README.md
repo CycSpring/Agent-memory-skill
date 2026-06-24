@@ -1,5 +1,7 @@
 # Agent Memory Skill
 
+Language: English | [中文](README.zh-CN.md)
+
 `agent-memory` is a portable Codex skill for semantic long-term memory over local Markdown session notes. It indexes memory notes with `BAAI/bge-m3`, retrieves candidates by local cosine similarity, reranks them with `bge-reranker-v2-m3`, and returns compact Markdown context for agents.
 
 The skill is designed to work from any terminal-capable agent, including Codex, Claude Code, and Hermes Agent.
